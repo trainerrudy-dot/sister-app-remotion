@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caption Viewer — Stronger Woman / Sister</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0f0f;
+      color: #f0ece4;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 48px 32px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #03989e;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: rgba(240,236,228,0.45);
+      margin-bottom: 48px;
+    }
+
+    .card {
+      background: #0e1414;
+      border: 1px solid rgba(3,152,158,0.25);
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 28px;
+      max-width: 760px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      gap: 16px;
+    }
+
+    .comp-id {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #03989e;
+      text-transform: uppercase;
+    }
+
+    .copy-btn {
+      background: #f86300;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: background 0.15s, transform 0.1s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .copy-btn:hover  { background: #e05800; }
+    .copy-btn:active { transform: scale(0.97); }
+    .copy-btn.copied { background: #03989e; }
+
+    .caption-text {
+      font-size: 15px;
+      line-height: 1.7;
+      color: rgba(240,236,228,0.85);
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-top: 1px solid rgba(3,152,158,0.15);
+      padding-top: 16px;
+    }
+
+    .hashtags {
+      margin-top: 14px;
+      font-size: 14px;
+      color: #03989e;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Caption Viewer</h1>
+  <p class="subtitle">Click "Copy Caption" to copy the full caption + hashtags to your clipboard.</p>
+
+  <div id="cards"></div>
+
+  <script>
+    const CAPTIONS = [
+      {
+        id: 'Sister-AppIntro',
+        label: 'Sister — App Intro (Instagram Reel)',
+        body: `Your fitness app should know you're over 50. 🔥
+
+My knee injury was acting up — so SISTER built me a full rehab circuit on the spot.
+No generic plans. No ignoring your history.
+Just smart, personalized coaching that actually knows YOU.
+
+That's SISTER. The AI fitness coach built for women who've been told to "take it easy" their whole lives.
+
+Train smarter. Recover faster. Build strength that lasts.
+
+👉 strong50.fit`,
+        hashtags: `#Over50Fitness #WomenOver50 #FitnessOver50 #StrongerWoman
+#AIFitness #PersonalizedWorkout #SmartTraining #FitnessApp
+#WomenWhoLift #StrengthTraining #FunctionalFitness #WorkoutMotivation
+#HealthyAging #ActiveAging #FitOver50 #Over50AndThriving
+#WomensHealth #KneeRehab #InjuryRecovery #TrainSmart #SisterApp`
+      },
+      {
+        id: 'Scene1-WallOfAdvice',
+        label: 'Scene 1 — Wall of Advice',
+        body: `Everyone has advice for women over 50.
+"Take it easy." "Don't push too hard." "Be careful."
+
+What if the advice was wrong? 💪
+
+Strength training after 50 isn't dangerous — avoiding it is.
+Here's why everything you've been told needs a second look.
+
+👉 strong50.fit`,
+        hashtags: `#StrengthTraining #Over50Fitness #WomenOver50 #FitnessMyths
+#StrongerWoman #WomenWhoLift #FitOver50 #HealthyAging
+#WorkoutMotivation #Over50AndThriving #WomensHealth #TrainSmart`
+      },
+      {
+        id: 'Scene2-AgingVsDisuse',
+        label: 'Scene 2 — Aging vs Disuse',
+        body: `Here's the truth nobody told you:
+
+The weakness you feel isn't aging. It's DISUSE. 🔑
+
+Muscle loss after 50 is not inevitable — it's reversible.
+The women who stay strong are the ones who keep moving.
+
+It's not too late. It's never too late.
+
+👉 strong50.fit`,
+        hashtags: `#MuscleAfter50 #AgingWell #StrengthTraining #WomenOver50
+#FitOver50 #StrongerWoman #HealthyAging #FitnessOver50
+#ActiveAging #WorkoutMotivation #Over50AndThriving`
+      },
+      {
+        id: 'Scene3-Reason1-Reversal',
+        label: 'Scene 3 — Reason 1: Reversal',
+        body: `Reason #1 strength training changes everything after 50:
+
+It REVERSES what you thought was permanent. 🔄
+
+Bone density. Muscle mass. Metabolism. Balance.
+All of it responds to resistance training — at any age.
+
+Your body is still listening. Start the conversation.
+
+👉 strong50.fit`,
+        hashtags: `#StrengthTraining #BoneDensity #MuscleGrowth #WomenOver50
+#FitnessOver50 #StrongerWoman #HealthyAging #WorkoutMotivation
+#FitOver50 #Over50AndThriving #ActiveAging`
+      },
+      {
+        id: 'Scene4-Reason2-Independence',
+        label: 'Scene 4 — Reason 2: Independence',
+        body: `Reason #2 strength training changes everything after 50:
+
+It protects your INDEPENDENCE. 🏠
+
+Getting up from the floor. Carrying the load. Climbing without holding on.
+These aren't gym goals — they're life goals.
+
+Functional strength IS freedom.
+
+👉 strong50.fit`,
+        hashtags: `#FunctionalStrength #Independence #WomenOver50 #FitnessOver50
+#StrongerWoman #HealthyAging #ActiveAging #FitOver50
+#StrengthTraining #WorkoutMotivation #Over50AndThriving`
+      },
+      {
+        id: 'Scene5-Reason3-Identity',
+        label: 'Scene 5 — Reason 3: Confidence',
+        body: `Reason #3 strength training changes everything after 50:
+
+It rebuilds your CONFIDENCE. 💪
+
+She was told to be careful.
+She lifted it anyway.
+
+Confidence isn't something you think your way into.
+It's something you BUILD — one rep at a time.
+
+👉 strong50.fit`,
+        hashtags: `#ConfidenceBuilt #WomenWhoLift #WomenOver50 #FitnessOver50
+#StrongerWoman #MindsetShift #StrengthTraining #HealthyAging
+#FitOver50 #WorkoutMotivation #Over50AndThriving`
+      },
+      {
+        id: 'Scene6-TheClose',
+        label: 'Scene 6 — The Close',
+        body: `Strength isn't what you had.
+
+It's what you build NOW. 🔥
+
+Every rep. Every set. Every decision to show up.
+That's the Stronger Woman.
+
+Are you in?
+
+👉 strong50.fit`,
+        hashtags: `#StrongerWoman #StrengthTraining #WomenOver50 #FitnessOver50
+#NeverTooLate #FitOver50 #BuildStrength #HealthyAging
+#WorkoutMotivation #ActiveAging #Over50AndThriving #WomensHealth`
+      }
+    ];
+
+    const container = document.getElementById('cards');
+
+    CAPTIONS.forEach(({ id, label, body, hashtags }) => {
+      const fullCaption = `${body}\n\n${hashtags}`;
+
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-header">
+          <div>
+            <div class="comp-id">${id}</div>
+          </div>
+          <button class="copy-btn" data-text="${encodeURIComponent(fullCaption)}">
+            Copy Caption
+          </button>
+        </div>
+        <div class="caption-text">${body.replace(/</g,'&lt;')}</div>
+        <div class="hashtags">${hashtags.replace(/</g,'&lt;')}</div>
+      `;
+      container.appendChild(card);
+    });
+
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const text = decodeURIComponent(btn.dataset.text);
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = '✓ Copied!';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = 'Copy Caption';
+            btn.classList.remove('copied');
+          }, 2000);
+        } catch {
+          // Fallback for browsers that block clipboard without HTTPS
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          btn.textContent = '✓ Copied!';
+          btn.classList.add('copied');
+          setTimeout(() => {
+            btn.textContent = 'Copy Caption';
+            btn.classList.remove('copied');
+          }, 2000);
+        }
+      });
+    });
+  </script>
+</body>
+</html>

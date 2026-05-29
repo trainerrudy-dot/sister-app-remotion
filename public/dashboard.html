@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AppReveal Dashboard</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0f0f;--surface:#0e1414;--surface2:#141f1f;
+  --teal:#03989e;--teal-dim:rgba(3,152,158,0.15);
+  --orange:#f86300;--text:#f0ece4;--muted:rgba(240,236,228,0.45);
+  --border:rgba(3,152,158,0.22);--radius:10px;
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;overflow:hidden;height:100vh}
+
+/* ══ SHELL ══════════════════════════════════════════════════════════════════ */
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+
+/* ══ WORKSPACE ══════════════════════════════════════════════════════════════ */
+/* Flexbox row — widths driven by JS via style.width/flex */
+.workspace{flex:1;min-height:0;display:flex;overflow:hidden}
+
+/* ── Resize handles ── */
+.resize-col{
+  width:5px;flex-shrink:0;background:var(--border);
+  cursor:col-resize;transition:background .15s;position:relative;z-index:20;
+}
+.resize-col::after{content:'';position:absolute;inset:-4px 0;cursor:col-resize}
+.resize-col:hover,.resize-col.dragging{background:var(--teal)}
+
+.resize-row{
+  height:5px;flex-shrink:0;background:var(--border);
+  cursor:row-resize;transition:background .15s;position:relative;z-index:10;
+}
+.resize-row::after{content:'';position:absolute;inset:0 -4px;cursor:row-resize}
+.resize-row:hover,.resize-row.dragging{background:var(--teal)}
+
+/* ══ LEFT PANEL ═════════════════════════════════════════════════════════════ */
+.panel-left{
+  width:270px;min-width:160px;max-width:520px;
+  display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;
+  border-right:none; /* handle is the border */
+}
+
+/* Tab bar */
+.tab-bar{flex-shrink:0;display:flex;background:var(--surface2);border-bottom:1px solid var(--border)}
+.tab-btn{
+  flex:1;padding:8px 2px;font-size:10px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  background:none;border:none;cursor:pointer;
+  border-bottom:2px solid transparent;transition:color .15s,border-color .15s;
+}
+.tab-btn.active{color:var(--teal);border-bottom-color:var(--teal)}
+.tab-btn:hover:not(.active){color:var(--text)}
+
+/* Tab content */
+.tab-content{display:none;flex:1;min-height:0;flex-direction:column;overflow:hidden}
+.tab-content.active{display:flex}
+
+/* Top area (holds active tab, resizable via row handle) */
+.left-top{flex:1;min-height:80px;display:flex;flex-direction:column;overflow:hidden}
+
+/* Callouts */
+.callouts-wrap{flex:1;overflow-y:auto;padding:12px}
+.callouts-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.callouts-header h2{font-size:12px;font-weight:700}
+.add-btn{background:var(--teal-dim);color:var(--teal);border:1px solid var(--teal);border-radius:5px;padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer}
+.add-btn:hover{background:rgba(3,152,158,.28)}
+.callout-hint{font-size:10px;color:var(--muted);margin-bottom:7px;line-height:1.4}
+.callout-item{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:8px 9px;margin-bottom:6px;
+  display:grid;grid-template-columns:16px 1fr auto auto;gap:6px;align-items:center;user-select:none;
+}
+.callout-item.dragging{opacity:.4;border-color:var(--teal)}
+.callout-item.drag-over{border-color:var(--orange);box-shadow:0 0 0 2px rgba(248,99,0,.18)}
+.drag-handle{color:var(--muted);font-size:12px;cursor:grab;text-align:center;line-height:1}
+.drag-handle:active{cursor:grabbing}
+.callout-text-input{
+  background:var(--surface);border:1px solid var(--border);border-radius:5px;
+  padding:5px 7px;color:var(--text);font-size:10px;font-weight:700;letter-spacing:.02em;
+  outline:none;width:100%;
+}
+.callout-text-input:focus{border-color:var(--teal)}
+.frames-group{display:flex;flex-direction:column;gap:3px;min-width:58px}
+.frames-group label{font-size:8px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.frame-input{
+  background:var(--surface);border:1px solid var(--border);border-radius:4px;
+  padding:3px 5px;color:var(--text);font-size:10px;outline:none;width:58px;text-align:center;
+}
+.frame-input:focus{border-color:var(--teal)}
+.delete-btn{background:transparent;border:none;color:rgba(240,236,228,.2);font-size:13px;cursor:pointer;padding:2px;border-radius:3px;line-height:1;align-self:start}
+.delete-btn:hover{color:#f87171;background:rgba(248,113,113,.12)}
+
+.duration-meter{padding:8px 12px;border-top:1px solid var(--border);flex-shrink:0}
+.meter-label{font-size:8px;font-weight:700;color:var(--teal);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+.meter-track{width:100%;height:5px;background:rgba(240,236,228,.07);border-radius:3px;overflow:hidden;margin-bottom:3px}
+.meter-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--teal),var(--orange));transition:width .25s}
+.meter-text{font-size:9px;color:var(--muted);display:flex;justify-content:space-between}
+.meter-warn{color:#f87171}
+
+/* Assets */
+.assets-wrap{flex:1;overflow-y:auto;padding:10px}
+.assets-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.assets-toolbar span{font-size:8px;font-weight:700;color:var(--teal);letter-spacing:.1em;text-transform:uppercase}
+.refresh-assets-btn{background:none;border:1px solid var(--border);border-radius:4px;color:var(--muted);font-size:9px;padding:2px 7px;cursor:pointer}
+.refresh-assets-btn:hover{border-color:var(--teal);color:var(--teal)}
+.assets-section-label{font-size:8px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin:8px 0 4px}
+.assets-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px}
+.asset-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;overflow:hidden;cursor:pointer;transition:border-color .15s,transform .1s;position:relative}
+.asset-card:hover{border-color:var(--teal);transform:scale(1.02)}
+.asset-card.selected{border-color:var(--orange)}
+.asset-thumb{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:rgba(3,152,158,.08)}
+.asset-thumb-video{width:100%;aspect-ratio:16/9;background:#050a0a;display:flex;align-items:center;justify-content:center;font-size:20px}
+.asset-name{padding:3px 5px;font-size:8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asset-badge{position:absolute;top:2px;right:2px;background:rgba(10,15,15,.85);border-radius:3px;font-size:7px;font-weight:700;color:var(--teal);padding:1px 4px;letter-spacing:.05em;text-transform:uppercase}
+.assets-empty{font-size:11px;color:var(--muted);text-align:center;padding:24px 10px;line-height:1.6}
+
+/* ── Claude AI chat (bottom of left panel, resizable) ── */
+.left-chat{
+  flex-shrink:0;height:240px;min-height:120px;
+  border-top:2px solid rgba(3,152,158,.45);
+  display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;
+  background:var(--surface);
+}
+.chat-header{
+  padding:6px 10px;display:flex;align-items:center;justify-content:space-between;
+  background:var(--surface2);border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.chat-header-left{display:flex;align-items:center;gap:6px}
+.chat-title{font-size:8px;font-weight:700;letter-spacing:.12em;color:var(--teal);text-transform:uppercase}
+.chat-dot{width:6px;height:6px;border-radius:50%;background:#1e2a2a;flex-shrink:0;transition:background .3s}
+.chat-dot.ready{background:#22c55e}
+.chat-dot.busy{background:var(--orange);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.chat-right{display:flex;align-items:center;gap:5px}
+.chat-meta{font-size:8px;color:var(--muted)}
+.chat-clear-btn{background:none;border:none;color:var(--muted);font-size:9px;cursor:pointer;padding:2px 5px;border-radius:3px}
+.chat-clear-btn:hover{color:var(--text);background:rgba(240,236,228,.08)}
+.chat-msgs{overflow-y:auto;padding:7px 10px;display:flex;flex-direction:column;gap:6px}
+.cmsg{max-width:92%;padding:6px 10px;border-radius:8px;font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.cmsg.user{align-self:flex-end;background:rgba(3,152,158,.14);border:1px solid rgba(3,152,158,.36);color:var(--text)}
+.cmsg.assistant{align-self:flex-start;background:var(--surface2);border:1px solid var(--border);color:var(--text)}
+.cmsg.info{align-self:center;background:none;border:none;font-size:9px;color:var(--muted);font-style:italic;max-width:100%}
+.cmsg.success{align-self:flex-start;background:rgba(3,152,158,.09);border:1px solid rgba(3,152,158,.28);color:var(--teal);font-size:10px}
+.cmsg.error{align-self:flex-start;background:rgba(248,113,113,.09);border:1px solid rgba(248,113,113,.28);color:#f87171;font-size:10px}
+.apply-btn{display:inline-block;margin-top:6px;background:var(--orange);color:#fff;border:none;border-radius:5px;padding:5px 12px;font-size:10px;font-weight:700;cursor:pointer}
+.apply-btn:hover{background:#e05800}
+.chat-input-row{
+  padding:6px 8px;display:flex;gap:6px;align-items:flex-end;
+  border-top:1px solid var(--border);background:var(--bg);flex-shrink:0;
+}
+#chatInput{
+  flex:1;background:var(--surface2);border:1px solid var(--border);
+  border-radius:6px;padding:6px 9px;color:var(--text);font-size:11px;
+  outline:none;resize:none;font-family:inherit;line-height:1.4;max-height:56px;overflow-y:auto;
+}
+#chatInput:focus{border-color:var(--teal)}
+#chatInput::placeholder{color:var(--muted)}
+.send-btn{
+  background:var(--teal);color:#fff;border:none;border-radius:6px;
+  padding:7px 13px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;
+}
+.send-btn:hover{background:#028a8f}
+.send-btn:disabled{opacity:.45;cursor:default}
+
+/* ══ CENTER PANEL ═══════════════════════════════════════════════════════════ */
+.panel-center{flex:1;min-width:280px;display:flex;flex-direction:column;overflow:hidden}
+
+.preview-wrap{flex:1;min-height:0;position:relative;background:#050a0a;overflow:hidden}
+.preview-toolbar{
+  position:absolute;top:0;left:0;right:0;z-index:10;
+  display:flex;align-items:center;gap:7px;padding:6px 10px;
+  background:rgba(10,15,15,.88);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--border);
+}
+.preview-toolbar span{font-size:8px;font-weight:700;color:var(--teal);letter-spacing:.1em;text-transform:uppercase;flex:1}
+.prev-btn{background:none;border:1px solid var(--border);border-radius:4px;color:var(--muted);font-size:9px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+.prev-btn:hover{border-color:var(--teal);color:var(--teal)}
+#remotionFrame{width:100%;height:100%;border:none;padding-top:34px;display:block}
+.preview-offline{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;
+  background:#050a0a;padding:28px;text-align:center;
+}
+.preview-offline h3{font-size:15px;font-weight:700}
+.preview-offline p{font-size:12px;color:var(--muted);line-height:1.6;max-width:280px}
+.preview-offline code{display:inline-block;background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:5px 12px;font-family:'Cascadia Code',monospace;font-size:12px;color:var(--teal)}
+.preview-retry-btn{background:var(--teal);color:#fff;border:none;border-radius:7px;padding:8px 20px;font-size:12px;font-weight:700;cursor:pointer}
+.preview-retry-btn:hover{background:#028a8f}
+
+.code-wrap{flex:1;overflow:auto;padding:12px}
+.code-box{
+  background:#050a0a;border:1px solid var(--border);border-radius:8px;
+  padding:12px;font-family:'Cascadia Code','Fira Code',monospace;
+  font-size:10.5px;line-height:1.7;color:#a8d8a8;white-space:pre;overflow-x:auto;
+}
+
+/* ══ RIGHT PANEL — Settings only ════════════════════════════════════════════ */
+.panel-right{
+  width:280px;min-width:160px;max-width:480px;
+  display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;
+}
+.settings-header{
+  flex-shrink:0;padding:8px 12px;
+  font-size:8px;font-weight:700;letter-spacing:.12em;color:var(--teal);text-transform:uppercase;
+  background:var(--surface2);border-bottom:1px solid var(--border);
+}
+.settings-wrap{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+
+.sec-label{font-size:8px;font-weight:700;letter-spacing:.12em;color:var(--teal);text-transform:uppercase;margin-bottom:7px}
+.card{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:10px 12px}
+label{display:block;font-size:9px;font-weight:600;color:var(--muted);margin-bottom:3px;letter-spacing:.04em;text-transform:uppercase}
+input[type=text],input[type=number]{
+  width:100%;background:var(--surface);border:1px solid var(--border);
+  border-radius:6px;padding:7px 9px;color:var(--text);font-size:11px;outline:none;
+}
+input:focus{border-color:var(--teal)}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:3px 0}
+.toggle-row span{font-size:11px}
+.toggle{position:relative;width:40px;height:22px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:#1e2a2a;border-radius:22px;cursor:pointer;transition:.2s}
+.slider:before{content:'';position:absolute;width:16px;height:16px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.2s}
+.toggle input:checked+.slider{background:var(--teal)}
+.toggle input:checked+.slider:before{transform:translateX(18px)}
+.presets{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.preset-btn{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-size:9px;font-weight:600;color:var(--muted);cursor:pointer}
+.preset-btn:hover,.preset-btn.active{border-color:var(--teal);color:var(--teal)}
+.fh-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.fh-cell{display:flex;align-items:center;gap:4px;font-size:10px}
+.fh-cell input{width:52px;flex-shrink:0;padding:5px 6px;font-size:10px}
+.fh-cell span{color:var(--muted);font-size:9px;white-space:nowrap}
+.fh-cell strong{color:var(--text)}
+.transcribe-btn{
+  width:100%;background:transparent;color:var(--orange);
+  border:1px solid var(--orange);border-radius:6px;
+  padding:7px 9px;font-size:10px;font-weight:700;cursor:pointer;
+  margin-top:8px;transition:background .15s;
+}
+.transcribe-btn:hover{background:rgba(248,99,0,.1)}
+.transcribe-btn:disabled{opacity:.45;cursor:default}
+
+/* ══ TIMELINE STRIP ═════════════════════════════════════════════════════════ */
+.timeline-strip{
+  flex-shrink:0;height:44px;
+  background:var(--surface);border-top:1px solid var(--border);
+  display:flex;align-items:center;overflow:hidden;
+}
+.timeline-label{
+  flex-shrink:0;width:64px;padding:0 10px;
+  font-size:8px;font-weight:700;color:var(--teal);letter-spacing:.1em;text-transform:uppercase;
+  border-right:1px solid var(--border);align-self:stretch;display:flex;align-items:center;
+}
+.timeline-chips{display:flex;gap:4px;padding:0 8px;overflow-x:auto;align-items:center;flex:1}
+.timeline-chips::-webkit-scrollbar{height:3px}
+.timeline-chips::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.chip{
+  flex-shrink:0;background:var(--surface2);border:1px solid var(--border);
+  border-radius:4px;padding:3px 8px;font-size:8px;font-weight:700;
+  color:var(--muted);cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s;
+}
+.chip:hover{border-color:var(--orange);color:var(--orange)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- WORKSPACE -->
+<div class="workspace">
+
+  <!-- ═══ LEFT PANEL ═══════════════════════════════════════════════════════ -->
+  <div class="panel-left" id="panelLeft">
+
+    <!-- Tab bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active" data-panel="left" data-tab="callouts">📝 Callouts</button>
+      <button class="tab-btn"        data-panel="left" data-tab="assets">🗂 Assets</button>
+    </div>
+
+    <!-- Top area (tab content — resizable height) -->
+    <div class="left-top" id="leftTop">
+      <!-- Callouts tab -->
+      <div class="tab-content active" id="left-callouts">
+        <div class="callouts-wrap">
+          <div class="callouts-header">
+            <h2>Callout Cards</h2>
+            <button class="add-btn" id="addCallout">+ Add</button>
+          </div>
+          <p class="callout-hint">Drag ≡ to reorder · 30 frames = 1 sec</p>
+          <div id="calloutList"></div>
+        </div>
+        <div class="duration-meter">
+          <div class="meter-label">Timeline usage</div>
+          <div class="meter-track"><div class="meter-fill" id="durationFill"></div></div>
+          <div class="meter-text">
+            <span id="durationText">0 frames</span>
+            <span id="durationWarn" class="meter-warn"></span>
+          </div>
+        </div>
+      </div>
+      <!-- Assets tab -->
+      <div class="tab-content" id="left-assets">
+        <div class="assets-wrap">
+          <div class="assets-toolbar">
+            <span>Your /public folder</span>
+            <button class="refresh-assets-btn" id="refreshAssets">↺ Refresh</button>
+          </div>
+          <div id="assetsList"><div class="assets-empty">Switch to Assets tab to load files.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row resize handle -->
+    <div class="resize-row" id="rowResizeLeft" title="Drag to resize"></div>
+
+    <!-- Claude AI Chat (bottom of left panel) -->
+    <div class="left-chat" id="leftChat">
+      <div class="chat-header">
+        <div class="chat-header-left">
+          <div class="chat-dot" id="chatDot"></div>
+          <span class="chat-title">🤖 Claude AI</span>
+        </div>
+        <div class="chat-right">
+          <span class="chat-meta">:4200</span>
+          <button class="chat-clear-btn" id="clearChat">Clear</button>
+        </div>
+      </div>
+      <div class="chat-msgs" id="chatMsgs">
+        <div class="cmsg info">Ask Claude to edit your animations.</div>
+      </div>
+      <div class="chat-input-row">
+        <textarea id="chatInput" rows="2" placeholder="'Make the spin faster' · 'Change color'…"></textarea>
+        <button class="send-btn" id="sendBtn">Send</button>
+      </div>
+    </div>
+
+  </div><!-- /panel-left -->
+
+  <!-- Column resize handle (left ↔ center) -->
+  <div class="resize-col" id="colResizeLeft" title="Drag to resize"></div>
+
+  <!-- ═══ CENTER PANEL ══════════════════════════════════════════════════════ -->
+  <div class="panel-center">
+    <div class="tab-bar">
+      <button class="tab-btn active" data-panel="center" data-tab="preview">🎬 Preview</button>
+      <button class="tab-btn"        data-panel="center" data-tab="code">&lt;/&gt; Code</button>
+    </div>
+
+    <div class="tab-content active" id="center-preview">
+      <div class="preview-wrap">
+        <div class="preview-toolbar">
+          <span>Remotion Studio — localhost:3000</span>
+          <button class="prev-btn" id="reloadPreview">↺ Reload</button>
+          <button class="prev-btn" onclick="window.open('http://localhost:3000','_blank')">Open full ↗</button>
+        </div>
+        <div class="preview-offline" id="previewOffline" style="display:none">
+          <div style="font-size:40px">🎬</div>
+          <h3>Remotion Studio not running</h3>
+          <p>Open a second terminal in VS Code and run:</p>
+          <code>npm run dev</code>
+          <button class="preview-retry-btn" id="retryPreview" style="margin-top:6px">↺ Reload Preview</button>
+        </div>
+        <iframe id="remotionFrame" src="http://localhost:3000"
+          style="width:100%;height:100%;border:none;padding-top:34px;display:block"
+          onload="onFrameLoad()" onerror="onFrameError()"></iframe>
+      </div>
+    </div>
+
+    <div class="tab-content" id="center-code">
+      <div class="code-wrap">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+          <div style="font-size:8px;font-weight:700;color:var(--teal);letter-spacing:.1em;text-transform:uppercase">Generated code — paste into AppReveal.tsx</div>
+          <button id="copyMain" style="background:var(--orange);color:#fff;border:none;border-radius:6px;padding:4px 12px;font-size:11px;font-weight:700;cursor:pointer">Copy Code</button>
+        </div>
+        <div class="code-box" id="codeOutput"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Column resize handle (center ↔ right) -->
+  <div class="resize-col" id="colResizeRight" title="Drag to resize"></div>
+
+  <!-- ═══ RIGHT PANEL — Settings only ══════════════════════════════════════ -->
+  <div class="panel-right" id="panelRight">
+    <div class="settings-header">⚙️ Settings</div>
+    <div class="settings-wrap">
+
+      <div>
+        <div class="sec-label">⏱ Seconds ↔ Frames</div>
+        <div class="card">
+          <div class="fh-grid">
+            <div class="fh-cell">
+              <input type="number" id="secInput" value="1" min="0" step="0.1">
+              <span>s =</span><strong id="frameResult">30</strong><span>fr</span>
+            </div>
+            <div class="fh-cell">
+              <input type="number" id="frameInput" value="30" min="0" step="1">
+              <span>fr =</span><strong id="secResult">1.0</strong><span>s</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">📱 Screen Recording</div>
+        <div class="card">
+          <div class="toggle-row">
+            <span>Recording ready</span>
+            <label class="toggle"><input type="checkbox" id="recReady" checked><span class="slider"></span></label>
+          </div>
+          <div style="margin-top:8px">
+            <label>Filename (in /public)</label>
+            <input type="text" id="recFile" value="screen-recording.mp4">
+          </div>
+          <button class="transcribe-btn" id="transcribeBtn">🎙 Transcribe with Groq AI</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">📐 Phone Frame</div>
+        <div class="card">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px">
+            <div><label>Width px</label><input type="number" id="phoneW" value="730" min="200" max="1080"></div>
+            <div><label>Height px</label><input type="number" id="phoneH" value="1445" min="400" max="1920"></div>
+          </div>
+          <div class="sec-label" style="margin-bottom:4px">Presets</div>
+          <div class="presets">
+            <button class="preset-btn active" data-w="730" data-h="1445">Default</button>
+            <button class="preset-btn" data-w="860" data-h="1700">Large</button>
+            <button class="preset-btn" data-w="600" data-h="1188">Small</button>
+            <button class="preset-btn" data-w="1060" data-h="1900">Full bleed</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">🎛 Animation</div>
+        <div class="card">
+          <div class="toggle-row" style="margin-bottom:8px">
+            <span>Instagram overlay</span>
+            <label class="toggle"><input type="checkbox" id="igOverlay" checked><span class="slider"></span></label>
+          </div>
+          <label>Spin end frame</label>
+          <input type="number" id="spinEnd" value="22" min="5" max="90">
+          <p style="font-size:9px;color:var(--muted);margin-top:4px">22 ≈ fast · 30 = 1 s · 45 = slow</p>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /panel-right -->
+
+</div><!-- /workspace -->
+
+<!-- TIMELINE STRIP -->
+<div class="timeline-strip">
+  <div class="timeline-label">Timeline</div>
+  <div class="timeline-chips" id="timelineChips"></div>
+</div>
+
+</div><!-- /app -->
+<script>
+// ════════════════════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════════════════════
+let callouts=[
+  {text:"YOU'RE OVER 50.",                          start: 30,end:118},
+  {text:'YOUR FITNESS APP NEEDS TO KNOW THAT.',     start:130,end:230},
+  {text:'BECAUSE OF YOUR INJURIES.',                start:242,end:330},
+  {text:'BECAUSE OF YOUR ENERGY.',                  start:342,end:430},
+  {text:'YOUR APP SHOULD KNOW WHO YOU ARE.',        start:444,end:540},
+  {text:'SISTER REMEMBERS YOUR INJURIES.',          start:554,end:640},
+  {text:'SISTER GIVES YOU CUSTOM WORKOUTS.',        start:654,end:740},
+  {text:'SISTER KNOWS WHO YOU ARE.',                start:754,end:840},
+];
+let dragSrc=null,chatHistory=[],isChatBusy=false;
+const SERVER='http://localhost:4200';
+
+// ════════════════════════════════════════════════════════════════════════════
+//  RESIZABLE PANELS
+// ════════════════════════════════════════════════════════════════════════════
+function colResize(handle, panel, side){
+  // side: 'left' = drag right makes panel wider; 'right' = drag right makes panel narrower
+  let startX, startW;
+  handle.addEventListener('mousedown', e=>{
+    e.preventDefault();
+    startX=e.clientX;
+    startW=panel.getBoundingClientRect().width;
+    handle.classList.add('dragging');
+    document.body.style.cssText='cursor:col-resize;user-select:none';
+    const onMove=e=>{
+      const dx=e.clientX-startX;
+      const newW=side==='left' ? startW+dx : startW-dx;
+      panel.style.width = Math.max(160, Math.min(600, newW))+'px';
+    };
+    const onUp=()=>{
+      handle.classList.remove('dragging');
+      document.body.style.cssText='';
+      document.removeEventListener('mousemove',onMove);
+      document.removeEventListener('mouseup',onUp);
+    };
+    document.addEventListener('mousemove',onMove);
+    document.addEventListener('mouseup',onUp);
+  });
+}
+
+function rowResize(handle, topEl, bottomEl){
+  let startY, startTopH, startBottomH;
+  handle.addEventListener('mousedown', e=>{
+    e.preventDefault();
+    startY=e.clientY;
+    startTopH=topEl.getBoundingClientRect().height;
+    startBottomH=bottomEl.getBoundingClientRect().height;
+    handle.classList.add('dragging');
+    document.body.style.cssText='cursor:row-resize;user-select:none';
+    const onMove=e=>{
+      const dy=e.clientY-startY;
+      const newTopH=Math.max(80, startTopH+dy);
+      const newBottomH=Math.max(100, startBottomH-dy);
+      topEl.style.flex='none';
+      topEl.style.height=newTopH+'px';
+      bottomEl.style.height=newBottomH+'px';
+    };
+    const onUp=()=>{
+      handle.classList.remove('dragging');
+      document.body.style.cssText='';
+      document.removeEventListener('mousemove',onMove);
+      document.removeEventListener('mouseup',onUp);
+    };
+    document.addEventListener('mousemove',onMove);
+    document.addEventListener('mouseup',onUp);
+  });
+}
+
+// Wire up resize handles after DOM ready
+colResize(document.getElementById('colResizeLeft'),  document.getElementById('panelLeft'),  'left');
+colResize(document.getElementById('colResizeRight'), document.getElementById('panelRight'), 'right');
+rowResize(document.getElementById('rowResizeLeft'),  document.getElementById('leftTop'), document.getElementById('leftChat'));
+
+// ════════════════════════════════════════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════════════════════════════════════════
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const panel=btn.dataset.panel, tab=btn.dataset.tab;
+    btn.closest('.tab-bar').querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const panelEl=btn.closest('.panel-left,.panel-center');
+    panelEl.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    panelEl.querySelector(`#${panel}-${tab}`).classList.add('active');
+    if(tab==='assets') loadAssets();
+  });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+//  CALLOUT LIST
+// ════════════════════════════════════════════════════════════════════════════
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+function renderList(){
+  const list=document.getElementById('calloutList');
+  list.innerHTML='';
+  callouts.forEach((c,i)=>{
+    const item=document.createElement('div');
+    item.className='callout-item';item.draggable=true;
+    item.innerHTML=`
+      <div class="drag-handle">≡</div>
+      <input class="callout-text-input" value="${escHtml(c.text)}" data-field="text" data-i="${i}">
+      <div class="frames-group">
+        <label>Start</label><input class="frame-input" type="number" value="${c.start}" min="0" max="900" data-field="start" data-i="${i}">
+        <label>End</label><input class="frame-input" type="number" value="${c.end}"   min="0" max="900" data-field="end"   data-i="${i}">
+      </div>
+      <button class="delete-btn" data-del="${i}">✕</button>`;
+    item.addEventListener('dragstart',e=>{dragSrc=i;item.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
+    item.addEventListener('dragend',()=>{item.classList.remove('dragging');document.querySelectorAll('.callout-item').forEach(el=>el.classList.remove('drag-over'));});
+    item.addEventListener('dragover',e=>{e.preventDefault();item.classList.add('drag-over');});
+    item.addEventListener('dragleave',()=>item.classList.remove('drag-over'));
+    item.addEventListener('drop',e=>{
+      e.preventDefault();item.classList.remove('drag-over');
+      if(dragSrc===null||dragSrc===i)return;
+      const mv=callouts.splice(dragSrc,1)[0];callouts.splice(i,0,mv);
+      renderList();update();
+    });
+    item.querySelectorAll('[data-field]').forEach(inp=>{
+      inp.addEventListener('input',()=>{
+        const idx=+inp.dataset.i,field=inp.dataset.field;
+        callouts[idx][field]=field==='text'?inp.value:+inp.value;update();
+      });
+    });
+    item.querySelector('[data-del]').addEventListener('click',()=>{callouts.splice(i,1);renderList();update();});
+    list.appendChild(item);
+  });
+  update();
+}
+
+document.getElementById('addCallout').addEventListener('click',()=>{
+  const last=callouts[callouts.length-1];
+  const start=last?last.end+12:30;
+  callouts.push({text:'NEW CALLOUT TEXT.',start,end:start+90});
+  renderList();
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+//  UPDATE
+// ════════════════════════════════════════════════════════════════════════════
+function update(){updateCode();updateMeter();updateTimeline();}
+
+function updateCode(){
+  const rr=document.getElementById('recReady').checked;
+  const rf=document.getElementById('recFile').value.trim()||'screen-recording.mp4';
+  const pw=document.getElementById('phoneW').value;
+  const ph=document.getElementById('phoneH').value;
+  const ig=document.getElementById('igOverlay').checked;
+  const se=document.getElementById('spinEnd').value;
+  const lines=callouts.map(c=>{
+    const t=`'${c.text.replace(/'/g,"\\'")}',`.padEnd(50);
+    return `  { text: ${t} start: ${String(c.start).padStart(3)}, end: ${c.end} },`;
+  }).join('\n');
+  document.getElementById('codeOutput').textContent=
+`// ── SECTION A — Recording ────────────────────
+const RECORDING_READY = ${rr};
+const RECORDING_FILE  = '${rf}';
+
+// ── Phone ─────────────────────────────────────
+const PHONE_W  = ${pw};
+const PHONE_H  = ${ph};
+const SPIN_END = ${se};
+
+// ── SECTION B — Callouts ──────────────────────
+const CALLOUTS = [
+${lines}
+];
+
+// ── defaultProps (Root.tsx) ───────────────────
+defaultProps={{
+  showIgOverlay: ${ig},
+  caption: CAPTIONS['Sister-AppIntro'],
+}}`;
+}
+
+function updateMeter(){
+  const total=900,used=callouts.reduce((m,c)=>Math.max(m,c.end),0);
+  document.getElementById('durationFill').style.width=Math.min(100,(used/total)*100)+'%';
+  document.getElementById('durationText').textContent=`${used} / ${total} frames (${(used/30).toFixed(1)}s)`;
+  const warn=document.getElementById('durationWarn');
+  warn.textContent=used>total?`⚠ ${used-total} over!`:'';
+}
+
+function updateTimeline(){
+  const chips=document.getElementById('timelineChips');
+  chips.innerHTML='';
+  callouts.forEach((c,i)=>{
+    const chip=document.createElement('div');
+    chip.className='chip';
+    chip.title=`Frames ${c.start}–${c.end} (${((c.end-c.start)/30).toFixed(1)}s)`;
+    chip.textContent=c.text.length>18?c.text.slice(0,18)+'…':c.text;
+    chip.addEventListener('click',()=>{
+      document.querySelector('[data-panel="left"][data-tab="callouts"]').click();
+      const cards=document.querySelectorAll('.callout-item');
+      if(cards[i])cards[i].scrollIntoView({behavior:'smooth',block:'nearest'});
+    });
+    chips.appendChild(chip);
+  });
+}
+
+['recReady','recFile','phoneW','phoneH','igOverlay','spinEnd'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',update);
+  document.getElementById(id).addEventListener('change',update);
+});
+
+// ── Instagram overlay toggle → patch Root.tsx so Remotion preview hot-reloads ──
+document.getElementById('igOverlay').addEventListener('change', async function(){
+  try {
+    await fetch(`${SERVER}/api/props`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ showIgOverlay: this.checked })
+    });
+  } catch(e){ console.warn('igOverlay patch failed:', e.message); }
+});
+document.querySelectorAll('.preset-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.getElementById('phoneW').value=btn.dataset.w;
+    document.getElementById('phoneH').value=btn.dataset.h;
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');update();
+  });
+});
+document.getElementById('secInput').addEventListener('input', e=>document.getElementById('frameResult').textContent=Math.round(+e.target.value*30));
+document.getElementById('frameInput').addEventListener('input',e=>document.getElementById('secResult').textContent=(+e.target.value/30).toFixed(1));
+
+async function copyCode(){
+  const text=document.getElementById('codeOutput').textContent;
+  try{await navigator.clipboard.writeText(text);}
+  catch{const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);}
+  const btn=document.getElementById('copyMain');
+  if(btn){btn.textContent='✓ Copied!';btn.classList.add('copied');setTimeout(()=>{btn.textContent='Copy Code';btn.classList.remove('copied');},2200);}
+}
+document.getElementById('copyMain')?.addEventListener('click',copyCode);
+
+// ════════════════════════════════════════════════════════════════════════════
+//  PREVIEW
+// ════════════════════════════════════════════════════════════════════════════
+function onFrameLoad(){document.getElementById('previewOffline').style.display='none';}
+function onFrameError(){document.getElementById('previewOffline').style.display='flex';}
+function reloadPreview(){
+  document.getElementById('previewOffline').style.display='none';
+  document.getElementById('remotionFrame').src='http://localhost:3000?t='+Date.now();
+}
+document.getElementById('reloadPreview').addEventListener('click',reloadPreview);
+document.getElementById('retryPreview').addEventListener('click',reloadPreview);
+
+// ════════════════════════════════════════════════════════════════════════════
+//  ASSETS
+// ════════════════════════════════════════════════════════════════════════════
+function fmtBytes(b){if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(0)+' KB';return (b/1048576).toFixed(1)+' MB';}
+let assetsLoaded=false;
+
+async function loadAssets(){
+  if(assetsLoaded)return;
+  const list=document.getElementById('assetsList');
+  list.innerHTML='<div class="assets-empty">Loading…</div>';
+  try{
+    const res=await fetch(`${SERVER}/api/assets`);
+    const data=await res.json();
+    if(data.error){list.innerHTML=`<div class="assets-empty">Error: ${data.error}</div>`;return;}
+    const videos=data.assets.filter(a=>a.type==='video');
+    const images=data.assets.filter(a=>a.type==='image');
+    list.innerHTML='';
+    if(!videos.length&&!images.length){list.innerHTML='<div class="assets-empty">No video or image files in /public.<br>Drop files there and click ↺.</div>';return;}
+    if(videos.length){
+      const lbl=document.createElement('div');lbl.className='assets-section-label';lbl.textContent=`🎬 Videos (${videos.length})`;list.appendChild(lbl);
+      const grid=document.createElement('div');grid.className='assets-grid';
+      videos.forEach(v=>{
+        const card=document.createElement('div');card.className='asset-card';
+        card.innerHTML=`<div class="asset-thumb-video">🎬</div><div class="asset-name" title="${v.name}">${v.name}</div><div class="asset-badge">${fmtBytes(v.size)}</div>`;
+        card.addEventListener('click',()=>{
+          document.getElementById('recFile').value=v.name;update();
+          document.querySelectorAll('.asset-card').forEach(c=>c.classList.remove('selected'));
+          card.classList.add('selected');
+          appendMsg('info',`✓ Recording set to "${v.name}"`);
+        });
+        grid.appendChild(card);
+      });
+      list.appendChild(grid);
+    }
+    if(images.length){
+      const lbl=document.createElement('div');lbl.className='assets-section-label';lbl.textContent=`🖼 Images (${images.length})`;list.appendChild(lbl);
+      const grid=document.createElement('div');grid.className='assets-grid';
+      images.forEach(img=>{
+        const card=document.createElement('div');card.className='asset-card';
+        card.innerHTML=`<img class="asset-thumb" src="${SERVER}/${img.name}" alt="${img.name}" loading="lazy"><div class="asset-name" title="${img.name}">${img.name}</div><div class="asset-badge">${fmtBytes(img.size)}</div>`;
+        card.addEventListener('click',()=>{
+          navigator.clipboard.writeText(img.name).catch(()=>{});
+          appendMsg('info',`📋 Copied — use staticFile('${img.name}') in TSX`);
+        });
+        grid.appendChild(card);
+      });
+      list.appendChild(grid);
+    }
+    assetsLoaded=true;
+  }catch{list.innerHTML='<div class="assets-empty">Can\'t reach server.<br>Run npm run dashboard first.</div>';}
+}
+document.getElementById('refreshAssets').addEventListener('click',()=>{assetsLoaded=false;loadAssets();});
+
+// ════════════════════════════════════════════════════════════════════════════
+//  CLAUDE CHAT
+// ════════════════════════════════════════════════════════════════════════════
+function setDotReady(){document.getElementById('chatDot').className='chat-dot ready';}
+function setDotBusy(){document.getElementById('chatDot').className='chat-dot busy';}
+function setDotOffline(){document.getElementById('chatDot').className='chat-dot';}
+
+function appendMsg(role,text){
+  const msgs=document.getElementById('chatMsgs');
+  const div=document.createElement('div');
+  div.className=`cmsg ${role}`;div.textContent=text;
+  msgs.appendChild(div);msgs.scrollTop=msgs.scrollHeight;
+  return div;
+}
+
+async function sendChat(){
+  if(isChatBusy)return;
+  const input=document.getElementById('chatInput');
+  const sendBtn=document.getElementById('sendBtn');
+  const text=input.value.trim();
+  if(!text)return;
+  input.value='';isChatBusy=true;sendBtn.disabled=true;sendBtn.textContent='…';setDotBusy();
+  appendMsg('user',text);
+  chatHistory.push({role:'user',content:text});
+  const thinking=appendMsg('assistant','⋯ Thinking…');
+  try{
+    const res=await fetch(`${SERVER}/api/chat`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:chatHistory})});
+    const data=await res.json();
+    if(data.error){thinking.className='cmsg error';thinking.textContent=`❌ ${data.error}`;chatHistory.pop();}
+    else{
+      const{assistantText,filesChanged}=data;
+      thinking.textContent=assistantText||'(done)';
+      if(filesChanged?.length)appendMsg('success',`✓ Updated: ${filesChanged.join(', ')}\nRefresh Studio (Ctrl+R)`);
+      chatHistory.push({role:'assistant',content:assistantText});
+    }
+  }catch{
+    thinking.className='cmsg error';
+    thinking.textContent='❌ Cannot reach server. Is "npm run dashboard" running?';
+    chatHistory.pop();setDotOffline();
+  }
+  isChatBusy=false;sendBtn.disabled=false;sendBtn.textContent='Send';setDotReady();input.focus();
+}
+
+document.getElementById('sendBtn').addEventListener('click',sendChat);
+document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat();}});
+document.getElementById('clearChat').addEventListener('click',()=>{
+  chatHistory=[];
+  document.getElementById('chatMsgs').innerHTML='<div class="cmsg info">Chat cleared.</div>';
+});
+
+(async()=>{
+  try{
+    const r=await fetch(`${SERVER}/dashboard.html`,{method:'HEAD'});
+    if(r.ok){setDotReady();loadAssets();}else setDotOffline();
+  }catch{setDotOffline();}
+})();
+
+// ════════════════════════════════════════════════════════════════════════════
+//  GROQ TRANSCRIPTION
+// ════════════════════════════════════════════════════════════════════════════
+let _pending=null;
+document.getElementById('transcribeBtn').addEventListener('click',async()=>{
+  const btn=document.getElementById('transcribeBtn');
+  const filename=document.getElementById('recFile').value.trim()||'screen-recording.mp4';
+  btn.disabled=true;btn.textContent='⏳ Transcribing…';setDotBusy();
+  const statusEl=appendMsg('info',`🎙 Sending "${filename}" to Groq…`);
+  try{
+    const res=await fetch(`${SERVER}/api/transcribe`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename})});
+    const data=await res.json();
+    if(data.error){statusEl.className='cmsg error';statusEl.textContent=`❌ ${data.error}`;}
+    else{
+      const segs=data.segments||[],fps=30;
+      if(!segs.length){statusEl.className='cmsg error';statusEl.textContent='⚠ No speech found.';}
+      else{
+        _pending=segs.map(s=>({text:s.text.trim().toUpperCase(),start:Math.round(s.start*fps),end:Math.round(s.end*fps)}));
+        const preview=segs.slice(0,8).map(s=>`[${s.start.toFixed(1)}s] ${s.text.trim()}`).join('\n')+(segs.length>8?`\n…+${segs.length-8} more`:'');
+        statusEl.className='cmsg assistant';statusEl.textContent=`🎙 ${segs.length} segments:\n\n${preview}`;
+        const wrap=document.createElement('div');wrap.style.cssText='padding:2px 10px 8px';
+        const ab=document.createElement('button');ab.className='apply-btn';ab.textContent=`Apply ${_pending.length} callouts`;
+        ab.onclick=()=>{callouts=_pending.slice();renderList();appendMsg('success',`✓ Applied ${callouts.length} callouts.`);ab.disabled=true;ab.textContent='✓ Applied';};
+        wrap.appendChild(ab);document.getElementById('chatMsgs').appendChild(wrap);
+        document.getElementById('chatMsgs').scrollTop=99999;
+      }
+    }
+  }catch{statusEl.className='cmsg error';statusEl.textContent='❌ Cannot reach server.';setDotOffline();}
+  btn.disabled=false;btn.textContent='🎙 Transcribe with Groq AI';setDotReady();
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════════════════════
+renderList();
+</script>
+</body>
+</html>
